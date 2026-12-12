@@ -3,3 +3,5 @@ uvicorn[standard]
 pydantic-settings
 pytest
 httpx
+supabase
+pyjwt[crypto]
