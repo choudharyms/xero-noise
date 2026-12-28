@@ -189,3 +189,67 @@ def bivariate_crosstab(
         "row_percentages": pcts.to_dict(),
         "plotly_spec": _fig_to_spec(fig),
     }
+
+
+def correlation_matrix(
+    df: pd.DataFrame, columns: list[str] | None = None, method: str = "pearson"
+) -> dict[str, Any]:
+    if method not in {"pearson", "spearman"}:
+        raise ValueError("method must be 'pearson' or 'spearman'.")
+    cols = columns or df.select_dtypes(include="number").columns.tolist()
+    if len(cols) < 2:
+        raise ValueError("Need at least 2 numeric columns for correlation.")
+    corr_df = df[cols].corr(method=method)
+    pairs = []
+    for i in range(len(cols)):
+        for j in range(i + 1, len(cols)):
+            val = _safe_float(corr_df.iloc[i, j])
+            if val is not None:
+                pairs.append({
+                    "col_a": cols[i], "col_b": cols[j],
+                    "correlation": val, "abs_correlation": round(abs(val), 4),
+                })
+    pairs.sort(key=lambda x: x["abs_correlation"], reverse=True)
+    fig = px.imshow(
+        corr_df.round(2), text_auto=".2f", zmin=-1, zmax=1,
+        color_continuous_scale="RdBu_r",
+        title=f"{method.title()} Correlation Matrix",
+    )
+    return {
+        "method": method,
+        "columns": cols,
+        "strong_pairs": pairs[:10],
+        "caveat": "Correlation measures association, not causation.",
+        "plotly_spec": _fig_to_spec(fig),
+    }
+
+
+def time_series_trend(
+    df: pd.DataFrame, date_col: str, value_col: str, freq: str = "ME", window: int = 3
+) -> dict[str, Any]:
+    _require_column(df, date_col)
+    _require_column(df, value_col)
+    work = df[[date_col, value_col]].copy()
+    work[date_col] = pd.to_datetime(work[date_col], errors="coerce")
+    invalid_dates = int(work[date_col].isna().sum())
+    work = work.dropna(subset=[date_col, value_col]).sort_values(date_col)
+    if work.empty:
+        raise ValueError("No valid date/value rows found.")
+    agg = work.set_index(date_col)[value_col].resample(freq).sum().reset_index()
+    agg["rolling_avg"] = agg[value_col].rolling(window=window, min_periods=1).mean()
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(x=agg[date_col], y=agg[value_col], mode="lines+markers", name=value_col)
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=agg[date_col], y=agg["rolling_avg"], mode="lines", name=f"{window}-period avg"
+        )
+    )
+    fig.update_layout(title=f"{value_col} Over Time ({freq})")
+    return {
+        "date_col": date_col, "value_col": value_col, "freq": freq,
+        "invalid_dates_dropped": invalid_dates,
+        "periods": int(len(agg)),
+        "plotly_spec": _fig_to_spec(fig),
+    }
