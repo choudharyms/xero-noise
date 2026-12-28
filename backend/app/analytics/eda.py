@@ -194,7 +194,6 @@ def bivariate_crosstab(
 def correlation_matrix(
     df: pd.DataFrame, columns: list[str] | None = None, method: str = "pearson"
 ) -> dict[str, Any]:
-    """Compute correlation matrix, top unique pairs, and heatmap spec."""
     if method not in {"pearson", "spearman"}:
         raise ValueError("method must be 'pearson' or 'spearman'.")
     cols = columns or df.select_dtypes(include="number").columns.tolist()
@@ -228,7 +227,6 @@ def correlation_matrix(
 def time_series_trend(
     df: pd.DataFrame, date_col: str, value_col: str, freq: str = "ME", window: int = 3
 ) -> dict[str, Any]:
-    """Aggregate a numeric metric over time with a rolling average."""
     _require_column(df, date_col)
     _require_column(df, value_col)
     work = df[[date_col, value_col]].copy()
