@@ -92,7 +92,7 @@ def profile_dataframe(
             constant_cols += 1
         if logical_type == "identifier":
             flags.append("likely_identifier")
-        if logical_type in {"category", "string"} and distinct_count > 50:
+        if logical_type in {"categorical", "string"} and distinct_count > 50:
             flags.append("high_cardinality")
         if _has_mixed_types(s):
             flags.append("mixed_types")

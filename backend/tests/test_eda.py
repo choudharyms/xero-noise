@@ -2,7 +2,10 @@ import pandas as pd
 import pytest
 from app.analytics.eda import (
     bivariate_crosstab,
+    bivariate_grouped_box,
+    bivariate_scatter,
     correlation_matrix,
+    time_series_trend,
     univariate_categorical,
     univariate_numeric,
 )
@@ -47,3 +50,47 @@ def test_crosstab_includes_percentages(sample_df: pd.DataFrame):
     res = bivariate_crosstab(sample_df, "plan", "churn")
     assert "(Missing)" in res["counts"]["Yes"]
     assert res["row_percentages"]["Yes"]["Enterprise"] == 0.0
+
+
+def test_bivariate_scatter_and_numeric_validation(sample_df: pd.DataFrame):
+    res = bivariate_scatter(sample_df, "tenure", "charges")
+    assert res["total_pairs"] == 5
+    assert res["pearson_r"] > 0.95
+    assert "causation" in res["caveat"].lower()
+    assert "data" in res["plotly_spec"]
+
+    with pytest.raises(ValueError, match="must be numeric"):
+        bivariate_scatter(sample_df, "plan", "charges")
+    with pytest.raises(ValueError, match="must be numeric"):
+        bivariate_scatter(sample_df, "tenure", "churn")
+
+
+def test_bivariate_grouped_box_and_numeric_validation(sample_df: pd.DataFrame):
+    res = bivariate_grouped_box(sample_df, "charges", "churn")
+    assert set(res["groups_shown"]) == {"No", "Yes"}
+    assert "data" in res["plotly_spec"]
+
+    with pytest.raises(ValueError, match="must be numeric"):
+        bivariate_grouped_box(sample_df, "plan", "churn")
+
+
+def test_correlation_matrix_validates_explicit_columns(sample_df: pd.DataFrame):
+    with pytest.raises(ValueError, match="must be numeric"):
+        correlation_matrix(sample_df, columns=["tenure", "plan"])
+
+
+def test_time_series_trend_and_numeric_validation():
+    df = pd.DataFrame(
+        {
+            "dt": ["2026-01-05", "2026-01-20", "2026-02-10", "not-a-date"],
+            "rev": [100.0, 50.0, 200.0, 10.0],
+            "label": ["a", "b", "c", "d"],
+        }
+    )
+    res = time_series_trend(df, "dt", "rev", freq="ME", window=2)
+    assert res["invalid_dates_dropped"] == 1
+    assert res["periods"] == 2
+    assert "data" in res["plotly_spec"]
+
+    with pytest.raises(ValueError, match="must be numeric"):
+        time_series_trend(df, "dt", "label")

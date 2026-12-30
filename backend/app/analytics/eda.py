@@ -20,6 +20,15 @@ def _require_column(df: pd.DataFrame, column: str) -> None:
         raise ValueError(f"Column '{column}' not found in dataset.")
 
 
+def _require_numeric(df: pd.DataFrame, column: str) -> None:
+    """Validate that a column exists and holds a non-boolean numeric dtype."""
+    _require_column(df, column)
+    if pd.api.types.is_bool_dtype(df[column]) or not pd.api.types.is_numeric_dtype(
+        df[column]
+    ):
+        raise ValueError(f"Column '{column}' must be numeric.")
+
+
 def _fig_to_spec(fig: go.Figure) -> dict[str, Any]:
     fig.update_layout(
         template="plotly_white",
@@ -30,9 +39,7 @@ def _fig_to_spec(fig: go.Figure) -> dict[str, Any]:
 
 
 def univariate_numeric(df: pd.DataFrame, column: str) -> dict[str, Any]:
-    _require_column(df, column)
-    if not pd.api.types.is_numeric_dtype(df[column]):
-        raise ValueError(f"Column '{column}' must be numeric.")
+    _require_numeric(df, column)
     total_rows = int(len(df))
     missing_count = int(df[column].isna().sum())
     clean = df[column].dropna().astype(float)
@@ -117,8 +124,8 @@ def univariate_categorical(
 def bivariate_scatter(
     df: pd.DataFrame, x_col: str, y_col: str, max_points: int = 5000
 ) -> dict[str, Any]:
-    _require_column(df, x_col)
-    _require_column(df, y_col)
+    _require_numeric(df, x_col)
+    _require_numeric(df, y_col)
     pair = df[[x_col, y_col]].dropna()
     if len(pair) < 2:
         raise ValueError("Need at least 2 non-null pairs for scatter analysis.")
@@ -147,7 +154,7 @@ def bivariate_scatter(
 def bivariate_grouped_box(
     df: pd.DataFrame, numeric_col: str, group_col: str, max_groups: int = 10
 ) -> dict[str, Any]:
-    _require_column(df, numeric_col)
+    _require_numeric(df, numeric_col)
     _require_column(df, group_col)
     sub = df[[numeric_col, group_col]].dropna()
     top_groups = sub[group_col].astype(str).value_counts().head(max_groups).index
@@ -196,7 +203,12 @@ def correlation_matrix(
 ) -> dict[str, Any]:
     if method not in {"pearson", "spearman"}:
         raise ValueError("method must be 'pearson' or 'spearman'.")
-    cols = columns or df.select_dtypes(include="number").columns.tolist()
+    if columns is not None:
+        for col in columns:
+            _require_numeric(df, col)
+        cols = list(columns)
+    else:
+        cols = df.select_dtypes(include="number").columns.tolist()
     if len(cols) < 2:
         raise ValueError("Need at least 2 numeric columns for correlation.")
     corr_df = df[cols].corr(method=method)
@@ -228,7 +240,7 @@ def time_series_trend(
     df: pd.DataFrame, date_col: str, value_col: str, freq: str = "ME", window: int = 3
 ) -> dict[str, Any]:
     _require_column(df, date_col)
-    _require_column(df, value_col)
+    _require_numeric(df, value_col)
     work = df[[date_col, value_col]].copy()
     work[date_col] = pd.to_datetime(work[date_col], errors="coerce")
     invalid_dates = int(work[date_col].isna().sum())
