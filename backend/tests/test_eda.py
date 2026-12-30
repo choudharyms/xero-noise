@@ -1,4 +1,5 @@
 import pandas as pd
+import pytest
 from app.analytics.eda import (
     bivariate_crosstab,
     correlation_matrix,
