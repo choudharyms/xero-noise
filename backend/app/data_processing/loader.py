@@ -145,7 +145,7 @@ def load_dataset(
         selected_sheet = sheet_name or sheet_names[0]
         if selected_sheet not in sheet_names:
             raise DatasetValidationError(f"Sheet '{selected_sheet}' not found.")
-        df = excel.parse(selected_sheet)
+        df = pd.read_excel(excel, sheet_name=selected_sheet)
     else:
         text, encoding, enc_warnings = _decode_csv_text(file_bytes)
         warnings.extend(enc_warnings)

@@ -58,9 +58,16 @@ def run_two_group_test(
         use_mw = skew_a > 1.0 or skew_b > 1.0 or min(len(a), len(b)) < 20
         chosen = "mannwhitney" if use_mw else "welch_t"
     if chosen == "welch_t":
-        stat, p_val = stats.ttest_ind(a, b, equal_var=False)
-        if math.isnan(float(stat)) or math.isnan(float(p_val)):
+        if np.var(a, ddof=1) == 0 and np.var(b, ddof=1) == 0:
+            if np.mean(a) != np.mean(b):
+                raise ValueError(
+                    "Cannot run Welch's t-test when both groups have zero variance with different means."
+                )
             stat, p_val = 0.0, 1.0
+        else:
+            stat, p_val = stats.ttest_ind(a, b, equal_var=False)
+            if math.isnan(float(stat)) or math.isnan(float(p_val)):
+                stat, p_val = 0.0, 1.0
         eff = _cohens_d(a, b)
         eff_name, eff_label = "cohens_d", _interpret_cohens_d(eff)
         test_label = "Welch's t-test"
