@@ -27,20 +27,23 @@ def generate_insight_cards(df: pd.DataFrame) -> list[dict[str, Any]]:
     for col in num_cols:
         clean = df[col].dropna()
         if len(clean) >= 10:
-            skew = float(clean.skew())
-            if abs(skew) >= 1.5:
+            skew_val = clean.skew()
+            if pd.notna(skew_val) and abs(float(skew_val)) >= 1.5:
+                skew = float(skew_val)
                 cards.append({
                     "kind": "skewed_distribution",
                     "severity": "info",
                     "title": f"Strongly skewed distribution in '{col}'",
                     "summary": (
                         f"Skewness is {skew:.2f}; "
-                        f"median ({clean.median():.2f}) differs from mean."
+                        f"median ({float(clean.median()):.2f}) differs from mean."
                     ),
                     "columns": [col],
                 })
     # 3. Dominant category warning (>= 75% in one class)
-    cat_cols = df.select_dtypes(include=["object", "category", "bool"]).columns.tolist()
+    cat_cols = df.select_dtypes(
+        include=["object", "string", "category", "bool"]
+    ).columns.tolist()
     for col in cat_cols:
         vc = df[col].dropna().value_counts(normalize=True)
         if not vc.empty and float(vc.iloc[0]) >= 0.75:
@@ -49,8 +52,8 @@ def generate_insight_cards(df: pd.DataFrame) -> list[dict[str, Any]]:
                 "severity": "info",
                 "title": f"Dominant category in '{col}'",
                 "summary": (
-                    f"'{vc.index[0]}' accounts for "
-                    f"{vc.iloc[0] * 100:.1f}% of non-null rows."
+                    f"'{str(vc.index[0])}' accounts for "
+                    f"{float(vc.iloc[0]) * 100:.1f}% of non-null rows."
                 ),
                 "columns": [col],
             })
