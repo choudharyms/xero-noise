@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     supabase_anon_key: str
     supabase_service_role_key: str
     supabase_jwt_secret: str
+    storage_bucket: str = "xeronoise-files"
 
     model_config = SettingsConfigDict(
         env_file=ENV_FILE,
